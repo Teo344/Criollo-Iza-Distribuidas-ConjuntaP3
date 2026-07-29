@@ -13,6 +13,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { GoogleVerifierService } from './google-verifier.service';
+import { AuditPublisherService } from '../audit-publisher/audit-publisher.service';
 
 export interface AuthResult {
   accessToken: string;
@@ -27,6 +28,7 @@ export class AuthService {
     private readonly googleVerifier: GoogleVerifierService,
     private readonly email: EmailService,
     private readonly config: ConfigService,
+    private readonly audit: AuditPublisherService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResult> {
@@ -37,6 +39,13 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.prisma.user.create({
       data: { name: dto.name.trim(), email, phone: dto.phone, passwordHash },
+    });
+    this.audit.publish({
+      entity: 'User',
+      action: 'create',
+      userId: user.id,
+      userEmail: user.email,
+      data: { after: { id: user.id, name: user.name, email: user.email, role: user.role } },
     });
     return this.buildResult(user);
   }
@@ -62,8 +71,22 @@ export class AuthService {
       user = await this.prisma.user.create({
         data: { name: profile.name, email, googleId: profile.sub, passwordHash },
       });
+      this.audit.publish({
+        entity: 'User',
+        action: 'create',
+        userId: user.id,
+        userEmail: user.email,
+        data: { after: { id: user.id, name: user.name, email: user.email, role: user.role }, via: 'google' },
+      });
     } else if (!user.googleId) {
       await this.prisma.user.update({ where: { id: user.id }, data: { googleId: profile.sub } });
+      this.audit.publish({
+        entity: 'User',
+        action: 'update',
+        userId: user.id,
+        userEmail: user.email,
+        data: { after: { googleId: profile.sub }, reason: 'link-google-account' },
+      });
     }
     return this.buildResult(user);
   }
@@ -83,6 +106,13 @@ export class AuthService {
       const resetToken = randomUUID();
       const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
       await this.prisma.user.update({ where: { id: user.id }, data: { resetToken, resetTokenExpiresAt } });
+      this.audit.publish({
+        entity: 'User',
+        action: 'update',
+        userId: user.id,
+        userEmail: user.email,
+        data: { reason: 'forgot-password-token-issued' },
+      });
       const base = this.config.get<string>('webBaseUrl') ?? 'http://localhost:8081';
       await this.email.sendPasswordReset({
         to: user.email,
@@ -103,6 +133,13 @@ export class AuthService {
     await this.prisma.user.update({
       where: { id: user.id },
       data: { passwordHash, resetToken: null, resetTokenExpiresAt: null },
+    });
+    this.audit.publish({
+      entity: 'User',
+      action: 'update',
+      userId: user.id,
+      userEmail: user.email,
+      data: { reason: 'password-reset' },
     });
     return { ok: true };
   }

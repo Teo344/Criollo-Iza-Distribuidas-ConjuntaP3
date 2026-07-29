@@ -1,0 +1,46 @@
+# Enrutamiento externo único para todo el ecosistema bajo un solo dominio local.
+# Requiere el NGINX Ingress Controller (minikube addons enable ingress) y una
+# entrada en /etc/hosts apuntando conjunta3p.espe.edu.ec a la IP del clúster.
+#
+# Parte crítica: proxy-buffering/timeouts extendidos son obligatorios para que el
+# stream SSE de /api/audit/events/stream no se corte — sin esto, el dashboard
+# entra en un loop de reconexión constante.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cavalocal-ingress
+  namespace: cavalocal
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$1
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: conjunta3p.espe.edu.ec
+      http:
+        paths:
+          # Más específico primero: /api/audit debe evaluarse antes que /api.
+          - path: /api/audit/?(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: audit-service
+                port:
+                  number: 4000
+          - path: /dashboard/?(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: dashboard
+                port:
+                  number: 80
+          - path: /api/?(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 3001

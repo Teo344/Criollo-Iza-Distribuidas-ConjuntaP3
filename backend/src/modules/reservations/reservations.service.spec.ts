@@ -1,7 +1,7 @@
 import { ReservationsService } from './reservations.service';
 
 describe('ReservationsService.computeAmounts', () => {
-  const svc = new ReservationsService({} as any, {} as any, {} as any);
+  const svc = new ReservationsService({} as any, {} as any, {} as any, {} as any);
 
   it('aplica 5% en primera reserva y seña 20/80', () => {
     const a = svc.computeAmounts({ unitPrice: 10, quantity: 2, isFirstReservation: true });
@@ -33,7 +33,8 @@ describe('ReservationsService.payReservation', () => {
   const prisma = { reservation: { findUnique: jest.fn(), update: jest.fn() } } as any;
   const payments = { charge: jest.fn().mockReturnValue({ status: 'approved', paymentId: 'pay_x' }) } as any;
   const email = { sendInvoice: jest.fn().mockResolvedValue(true) } as any;
-  const svc = new ReservationsService(prisma, payments, email);
+  const audit = { publish: jest.fn() } as any;
+  const svc = new ReservationsService(prisma, payments, email, audit);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -69,7 +70,7 @@ describe('ReservationsService.payReservation', () => {
 });
 
 describe('ReservationsService.deliveryFeeFor', () => {
-  const svc = new ReservationsService({} as any, {} as any, {} as any);
+  const svc = new ReservationsService({} as any, {} as any, {} as any, {} as any);
   const store = { lat: 10.5, lng: -66.85 };
 
   it('pickup no cobra envío', () => {
@@ -83,7 +84,7 @@ describe('ReservationsService.deliveryFeeFor', () => {
 });
 
 describe('ReservationsService.computeAmounts con envío', () => {
-  const svc = new ReservationsService({} as any, {} as any, {} as any);
+  const svc = new ReservationsService({} as any, {} as any, {} as any, {} as any);
   it('suma el envío y calcula seña 20% sobre el total con envío', () => {
     const a = svc.computeAmounts({ unitPrice: 10, quantity: 2, isFirstReservation: false, deliveryFee: 2.55 });
     expect(a.total).toBe(22.55);
@@ -97,7 +98,7 @@ describe('ReservationsService.createReservation — stock', () => {
     availability: { findUnique: jest.fn() },
     reservation: { count: jest.fn(), create: jest.fn() },
   } as any;
-  const svc = new ReservationsService(prisma, {} as any, {} as any);
+  const svc = new ReservationsService(prisma, {} as any, {} as any, { publish: jest.fn() } as any);
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -138,7 +139,7 @@ describe('ReservationsService.previewReservation', () => {
     availability: { findUnique: jest.fn() },
     reservation: { count: jest.fn(), create: jest.fn() },
   } as any;
-  const svc = new ReservationsService(prisma, {} as any, {} as any);
+  const svc = new ReservationsService(prisma, {} as any, {} as any, {} as any);
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -178,7 +179,7 @@ describe('ReservationsService.previewReservation', () => {
 
 describe('ReservationsService.cancelReservation', () => {
   const prisma = { reservation: { findUnique: jest.fn(), update: jest.fn() } } as any;
-  const svc = new ReservationsService(prisma, {} as any, {} as any);
+  const svc = new ReservationsService(prisma, {} as any, {} as any, { publish: jest.fn() } as any);
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -202,16 +203,35 @@ describe('ReservationsService.cancelReservation', () => {
 });
 
 describe('ReservationsService.expireStale', () => {
-  const prisma = { reservation: { updateMany: jest.fn() } } as any;
-  const svc = new ReservationsService(prisma, {} as any, {} as any);
+  const prisma = { reservation: { findMany: jest.fn(), updateMany: jest.fn() } } as any;
+  const audit = { publish: jest.fn() } as any;
+  const svc = new ReservationsService(prisma, {} as any, {} as any, audit);
+
+  beforeEach(() => jest.clearAllMocks());
 
   it('marca como expired las pendientes con más de 24h', async () => {
+    prisma.reservation.findMany.mockResolvedValue([
+      { id: 'r1', userId: 'u1', customerEmail: 'ana@example.com' },
+      { id: 'r2', userId: 'u2', customerEmail: 'bea@example.com' },
+      { id: 'r3', userId: 'u3', customerEmail: 'cel@example.com' },
+    ]);
     prisma.reservation.updateMany.mockResolvedValue({ count: 3 });
     const n = await svc.expireStale();
     expect(n).toBe(3);
-    const arg = prisma.reservation.updateMany.mock.calls[0][0];
-    expect(arg.where.status).toBe('pending_payment');
-    expect(arg.where.createdAt.lt).toBeInstanceOf(Date);
-    expect(arg.data.status).toBe('expired');
+    const findArg = prisma.reservation.findMany.mock.calls[0][0];
+    expect(findArg.where.status).toBe('pending_payment');
+    expect(findArg.where.createdAt.lt).toBeInstanceOf(Date);
+    const updateArg = prisma.reservation.updateMany.mock.calls[0][0];
+    expect(updateArg.where.id.in).toEqual(['r1', 'r2', 'r3']);
+    expect(updateArg.data.status).toBe('expired');
+    expect(audit.publish).toHaveBeenCalledTimes(3);
+  });
+
+  it('no toca la BD si no hay reservas vencidas', async () => {
+    prisma.reservation.findMany.mockResolvedValue([]);
+    const n = await svc.expireStale();
+    expect(n).toBe(0);
+    expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
+    expect(audit.publish).not.toHaveBeenCalled();
   });
 });

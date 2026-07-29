@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { GoogleVerifierService } from './google-verifier.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../notifications/email.service';
+import { AuditPublisherService } from '../audit-publisher/audit-publisher.service';
 
 describe('AuthService — recuperación de contraseña', () => {
   let service: AuthService;
@@ -23,6 +24,7 @@ describe('AuthService — recuperación de contraseña', () => {
         { provide: JwtService, useValue: { sign: jest.fn() } },
         { provide: EmailService, useValue: email },
         { provide: ConfigService, useValue: config },
+        { provide: AuditPublisherService, useValue: { publish: jest.fn() } },
       ],
     }).compile();
     service = moduleRef.get(AuthService);

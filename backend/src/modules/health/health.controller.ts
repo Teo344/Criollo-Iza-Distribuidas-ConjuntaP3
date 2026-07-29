@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { HealthService, HealthStatus } from './health.service';
 
@@ -9,7 +9,11 @@ export class HealthController {
 
   @Get()
   @ApiOperation({ summary: 'Estado del servicio y conexión a la base de datos' })
-  check(): Promise<HealthStatus> {
-    return this.healthService.check();
+  async check(): Promise<HealthStatus> {
+    const result = await this.healthService.check();
+    // 503 si la BD no responde: así sirve como readinessProbe real en Kubernetes,
+    // no solo como "el proceso está vivo".
+    if (result.status === 'degraded') throw new ServiceUnavailableException(result);
+    return result;
   }
 }

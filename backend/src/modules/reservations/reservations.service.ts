@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PaymentsService } from '../payments/payments.service';
 import { EmailService } from '../notifications/email.service';
+import { AuditPublisherService } from '../audit-publisher/audit-publisher.service';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { PayReservationDto } from './dto/pay-reservation.dto';
 
@@ -16,6 +17,7 @@ export class ReservationsService {
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
     private readonly email: EmailService,
+    private readonly audit: AuditPublisherService,
   ) {}
 
   private haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
@@ -80,7 +82,7 @@ export class ReservationsService {
     const total = await this.prisma.reservation.count();
     const invoiceNumber = 'CL-' + String(total + 1).padStart(6, '0');
 
-    return this.prisma.reservation.create({
+    const reservation = await this.prisma.reservation.create({
       data: {
         invoiceNumber,
         userId,
@@ -105,6 +107,14 @@ export class ReservationsService {
         deliveryLng: dto.orderType === 'delivery' ? dto.deliveryLng : null,
       },
     });
+    this.audit.publish({
+      entity: 'Reservation',
+      action: 'create',
+      userId,
+      userEmail: dto.customer.email,
+      data: { after: reservation },
+    });
+    return reservation;
   }
 
   async payReservation(userId: string, id: string, card: PayReservationDto) {
@@ -142,6 +152,24 @@ export class ReservationsService {
       where: { id },
       data: { status: 'confirmed', emailSent },
     });
+    this.audit.publish({
+      entity: 'Reservation',
+      action: 'update',
+      userId,
+      userEmail: reservation.customerEmail,
+      data: { before: { status: reservation.status }, after: { status: updated.status } },
+    });
+    this.audit.publish({
+      entity: 'Payment',
+      action: 'create',
+      userId,
+      userEmail: reservation.customerEmail,
+      data: {
+        reservationId: reservation.id,
+        invoiceNumber: reservation.invoiceNumber,
+        amount: Number(reservation.deposit),
+      },
+    });
     return { reservation: updated, emailSent };
   }
 
@@ -150,18 +178,41 @@ export class ReservationsService {
     if (!reservation || reservation.userId !== userId) throw new NotFoundException('Reserva no encontrada.');
     if (reservation.status === 'cancelled') throw new BadRequestException('La reserva ya está cancelada.');
     if (reservation.status === 'expired') throw new BadRequestException('La reserva ya expiró.');
-    return this.prisma.reservation.update({ where: { id }, data: { status: 'cancelled' } });
+    const updated = await this.prisma.reservation.update({ where: { id }, data: { status: 'cancelled' } });
+    this.audit.publish({
+      entity: 'Reservation',
+      action: 'update',
+      userId,
+      userEmail: reservation.customerEmail,
+      data: { before: { status: reservation.status }, after: { status: updated.status } },
+    });
+    return updated;
   }
 
   // Limpieza: las reservas sin pagar expiran a las 24 horas.
   @Cron(CronExpression.EVERY_HOUR)
   async expireStale(): Promise<number> {
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const { count } = await this.prisma.reservation.updateMany({
+    const stale = await this.prisma.reservation.findMany({
       where: { status: 'pending_payment', createdAt: { lt: cutoff } },
+      select: { id: true, userId: true, customerEmail: true },
+    });
+    if (stale.length === 0) return 0;
+
+    const { count } = await this.prisma.reservation.updateMany({
+      where: { id: { in: stale.map((r) => r.id) } },
       data: { status: 'expired' },
     });
-    if (count > 0) this.logger.log(`Reservas pendientes expiradas: ${count}`);
+    for (const r of stale) {
+      this.audit.publish({
+        entity: 'Reservation',
+        action: 'update',
+        userId: r.userId,
+        userEmail: r.customerEmail,
+        data: { before: { status: 'pending_payment' }, after: { status: 'expired' }, reason: 'cron-expire-stale' },
+      });
+    }
+    this.logger.log(`Reservas pendientes expiradas: ${count}`);
     return count;
   }
 

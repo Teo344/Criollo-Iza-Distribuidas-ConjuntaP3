@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-service
+  namespace: cavalocal
+spec:
+  type: ClusterIP
+  selector:
+    app: audit-service
+  ports:
+    - port: 4000
+      targetPort: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-service
+  namespace: cavalocal
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: audit-service
+  template:
+    metadata:
+      labels:
+        app: audit-service
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: migrate
+          image: cavalocal-audit-service:local
+          imagePullPolicy: IfNotPresent
+          command: ["npx", "prisma", "migrate", "deploy"]
+          env:
+            - name: POSTGRES_HOST
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: POSTGRES_HOST } }
+            - name: POSTGRES_PORT
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: POSTGRES_PORT } }
+            - name: POSTGRES_DB
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: POSTGRES_AUDIT_DB } }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: cavalocal-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: cavalocal-secrets, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public"
+          resources:
+            requests: { cpu: "50m", memory: "128Mi" }
+            limits: { cpu: "300m", memory: "256Mi" }
+      containers:
+        - name: audit-service
+          image: cavalocal-audit-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+          env:
+            - name: POSTGRES_HOST
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: POSTGRES_HOST } }
+            - name: POSTGRES_PORT
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: POSTGRES_PORT } }
+            - name: POSTGRES_DB
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: POSTGRES_AUDIT_DB } }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: cavalocal-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: cavalocal-secrets, key: POSTGRES_PASSWORD } }
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)?schema=public"
+            - name: PORT
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: AUDIT_PORT } }
+            - name: NODE_ENV
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: NODE_ENV } }
+            - name: CORS_ORIGINS
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: CORS_ORIGINS } }
+            - name: RABBITMQ_HOST
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: RABBITMQ_HOST } }
+            - name: RABBITMQ_PORT
+              valueFrom: { configMapKeyRef: { name: cavalocal-config, key: RABBITMQ_PORT } }
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: { secretKeyRef: { name: cavalocal-secrets, key: RABBITMQ_DEFAULT_USER } }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: { secretKeyRef: { name: cavalocal-secrets, key: RABBITMQ_DEFAULT_PASS } }
+            - name: RABBITMQ_URL
+              value: "amqp://$(RABBITMQ_DEFAULT_USER):$(RABBITMQ_DEFAULT_PASS)@$(RABBITMQ_HOST):$(RABBITMQ_PORT)"
+          resources:
+            requests: { cpu: "100m", memory: "192Mi" }
+            limits: { cpu: "500m", memory: "384Mi" }
+          readinessProbe:
+            httpGet: { path: /healthz/ready, port: 4000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz/live, port: 4000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20

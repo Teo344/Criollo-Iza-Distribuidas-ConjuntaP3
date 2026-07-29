@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cavalocal-config
+  namespace: cavalocal
+data:
+  NODE_ENV: "production"
+  BACKEND_PORT: "3001"
+  AUDIT_PORT: "4000"
+  CORS_ORIGINS: "*"
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "cavalocal"
+  POSTGRES_AUDIT_DB: "cavalocal_audit"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  WEB_BASE_URL: "http://conjunta3p.espe.edu.ec"
+  GOOGLE_CLIENT_ID: "PEGAR_TU_GOOGLE_CLIENT_ID"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-initdb
+  namespace: cavalocal
+data:
+  # El POSTGRES_DB del contenedor crea "cavalocal" automáticamente; este script
+  # crea además la base lógica separada para el microservicio de auditoría.
+  init-audit-db.sql: |
+    CREATE DATABASE cavalocal_audit;
