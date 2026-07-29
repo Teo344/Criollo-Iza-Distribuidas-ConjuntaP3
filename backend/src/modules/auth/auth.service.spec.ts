@@ -1,3 +1,4 @@
+import { AuditPublisherService } from '../audit/audit-publisher.service';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -28,6 +29,7 @@ describe('AuthService.googleLogin', () => {
         { provide: JwtService, useValue: jwt },
         { provide: EmailService, useValue: { sendPasswordReset: jest.fn() } },
         { provide: ConfigService, useValue: { get: jest.fn() } },
+        { provide: AuditPublisherService, useValue: { publish: async () => undefined } },
       ],
     }).compile();
     service = moduleRef.get(AuthService);

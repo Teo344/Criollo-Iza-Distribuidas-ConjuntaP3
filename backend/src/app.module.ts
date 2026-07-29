@@ -4,9 +4,11 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { configuration } from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './prisma/prisma.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { EstablishmentsModule } from './modules/establishments/establishments.module';
 import { ReservationsModule } from './modules/reservations/reservations.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 
@@ -19,9 +21,11 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
+    AuditModule,
     HealthModule,
     AuthModule,
     CatalogModule,
+    EstablishmentsModule,
     ReservationsModule,
     ReviewsModule,
   ],

@@ -1,0 +1,33 @@
+# ConfigMap con variables NO sensibles compartidas por los servicios.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cavalocal-config
+  labels:
+    app.kubernetes.io/part-of: cavalocal
+data:
+  # PostgreSQL
+  POSTGRES_DB: "cavalocal"
+  # RabbitMQ (exchange/cola/binding de auditoría)
+  RABBITMQ_EXCHANGE: "audit.events"
+  RABBITMQ_QUEUE: "audit_queue"
+  RABBITMQ_BINDING_KEY: "audit.#"
+  # Backend
+  NODE_ENV: "production"
+  BACKEND_PORT: "3001"
+  CORS_ORIGINS: "*"
+  # ms-audit
+  AUDIT_PORT: "4000"
+---
+# Script de inicialización de PostgreSQL: crea la base de datos de auditoría
+# además de la principal (POSTGRES_DB). Se ejecuta sólo en la primera creación del volumen.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-initdb
+  labels:
+    app.kubernetes.io/part-of: cavalocal
+data:
+  01-create-audit-db.sql: |
+    SELECT 'CREATE DATABASE audit'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'audit')\gexec

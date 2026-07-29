@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { CatalogService } from './catalog.service';
+import { AuditPublisherService } from '../audit/audit-publisher.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
 function wineRow(id: string, price = 20) {
@@ -25,7 +26,7 @@ describe('CatalogService.listWines', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     const moduleRef = await Test.createTestingModule({
-      providers: [CatalogService, { provide: PrismaService, useValue: prisma }],
+      providers: [CatalogService, { provide: PrismaService, useValue: prisma }, { provide: AuditPublisherService, useValue: { publish: async () => undefined } }],
     }).compile();
     service = moduleRef.get(CatalogService);
   });
@@ -60,7 +61,7 @@ describe('CatalogService.facets', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     const moduleRef = await Test.createTestingModule({
-      providers: [CatalogService, { provide: PrismaService, useValue: prisma }],
+      providers: [CatalogService, { provide: PrismaService, useValue: prisma }, { provide: AuditPublisherService, useValue: { publish: async () => undefined } }],
     }).compile();
     service = moduleRef.get(CatalogService);
   });

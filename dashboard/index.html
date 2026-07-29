@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CavaLocal · Auditoría en tiempo real</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>CavaLocal · Auditoría</h1>
+    </div>
+    <div class="status">
+      <span id="conn" class="badge badge-off">Desconectado</span>
+      <span id="counter" class="counter">0 eventos</span>
+    </div>
+  </header>
+
+  <section class="filters">
+    <select id="f-entity">
+      <option value="">Todas las entidades</option>
+      <option value="wine">wine (vinos)</option>
+      <option value="establishment">establishment (tiendas)</option>
+      <option value="user">user (usuarios)</option>
+      <option value="reservation">reservation (reservas)</option>
+      <option value="payment">payment (pagos)</option>
+    </select>
+    <select id="f-action">
+      <option value="">Todas las acciones</option>
+      <option value="created">created</option>
+      <option value="updated">updated</option>
+      <option value="deleted">deleted</option>
+    </select>
+    <input id="f-user" type="text" placeholder="Filtrar por usuario (email)" />
+    <button id="btn-apply">Aplicar filtros</button>
+    <button id="btn-clear" class="ghost">Limpiar</button>
+  </section>
+
+  <main>
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Entidad</th>
+          <th>Acción</th>
+          <th>Usuario</th>
+          <th>Fecha</th>
+          <th>Resumen</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" class="empty">Esperando eventos de auditoría…</p>
+  </main>
+
+  <!-- Modal de detalle JSON -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Detalle del evento</h3>
+        <button id="modal-close" class="close">×</button>
+      </div>
+      <pre id="modal-json"></pre>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
