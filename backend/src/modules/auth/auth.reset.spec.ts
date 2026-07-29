@@ -1,3 +1,4 @@
+import { AuditPublisherService } from '../audit/audit-publisher.service';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +24,7 @@ describe('AuthService — recuperación de contraseña', () => {
         { provide: JwtService, useValue: { sign: jest.fn() } },
         { provide: EmailService, useValue: email },
         { provide: ConfigService, useValue: config },
+        { provide: AuditPublisherService, useValue: { publish: async () => undefined } },
       ],
     }).compile();
     service = moduleRef.get(AuthService);

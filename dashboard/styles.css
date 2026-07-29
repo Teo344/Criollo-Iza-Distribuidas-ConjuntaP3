@@ -1,0 +1,96 @@
+:root {
+  --bg: #14100e;
+  --panel: #1e1815;
+  --panel-2: #271f1b;
+  --wine: #7b1e3b;
+  --wine-2: #a5324f;
+  --gold: #d9b26a;
+  --text: #f3ece6;
+  --muted: #b09a8e;
+  --ok: #3ecf8e;
+  --off: #c0562f;
+  --line: #3a2f29;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: radial-gradient(1200px 600px at 80% -10%, #2a1a1f 0%, var(--bg) 60%);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: linear-gradient(90deg, var(--wine) 0%, #4c1224 100%);
+  border-bottom: 2px solid var(--gold);
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px var(--gold); }
+
+.status { display: flex; align-items: center; gap: 12px; }
+.counter { color: var(--gold); font-variant-numeric: tabular-nums; font-size: 13px; }
+
+.badge {
+  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+}
+.badge-on { background: rgba(62,207,142,.15); color: var(--ok); border: 1px solid var(--ok); }
+.badge-off { background: rgba(192,86,47,.15); color: var(--off); border: 1px solid var(--off); }
+
+.filters {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  padding: 16px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.filters select, .filters input, .filters button {
+  padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); font-size: 13px;
+}
+.filters input { min-width: 220px; }
+.filters button { cursor: pointer; background: var(--wine-2); border-color: var(--wine-2); font-weight: 600; }
+.filters button.ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+.filters button:hover { filter: brightness(1.1); }
+
+main { padding: 16px 24px 60px; }
+
+.grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+.grid thead th {
+  text-align: left; color: var(--gold); font-weight: 600; text-transform: uppercase;
+  font-size: 11px; letter-spacing: .5px; padding: 10px 12px; border-bottom: 1px solid var(--line);
+}
+.grid tbody td { padding: 10px 12px; border-bottom: 1px solid rgba(58,47,41,.5); vertical-align: top; }
+.grid tbody tr { cursor: pointer; transition: background .15s; }
+.grid tbody tr:hover { background: rgba(165,50,79,.12); }
+.grid tbody tr.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: rgba(217,178,106,.35); } to { background: transparent; } }
+
+.pill {
+  display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  border: 1px solid var(--line);
+}
+.pill.wine { background: rgba(123,30,59,.25); color: #e79db0; }
+.pill.establishment { background: rgba(217,178,106,.2); color: var(--gold); }
+.pill.user { background: rgba(62,207,142,.15); color: var(--ok); }
+.pill.reservation { background: rgba(90,120,220,.2); color: #9fb4ff; }
+.pill.payment { background: rgba(220,160,70,.2); color: #f0c07a; }
+
+.act-created { color: var(--ok); }
+.act-updated { color: var(--gold); }
+.act-deleted { color: #ef7a7a; }
+
+.muted { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 30px; }
+
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+.modal.hidden { display: none; }
+.modal-card { background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; width: min(640px, 92vw); max-height: 82vh; overflow: hidden; display: flex; flex-direction: column; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.modal-head h3 { margin: 0; font-size: 15px; color: var(--gold); }
+.close { background: none; border: none; color: var(--muted); font-size: 24px; cursor: pointer; line-height: 1; }
+#modal-json { margin: 0; padding: 18px; overflow: auto; font-size: 12px; color: #d7ede0; background: #120d0b; }

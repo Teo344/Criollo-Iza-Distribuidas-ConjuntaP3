@@ -6,6 +6,10 @@ export const configuration = () => ({
     secret: process.env.JWT_SECRET as string,
     expiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   },
+  rabbitmq: {
+    url: process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672',
+    exchange: process.env.RABBITMQ_EXCHANGE ?? 'audit.events',
+  },
   googleClientId: process.env.GOOGLE_CLIENT_ID as string,
   webBaseUrl: process.env.WEB_BASE_URL ?? 'http://localhost:8081',
   mail: {

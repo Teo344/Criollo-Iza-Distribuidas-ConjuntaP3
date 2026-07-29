@@ -1,0 +1,15 @@
+{
+  "name": "ms-audit",
+  "version": "1.0.0",
+  "description": "Microservicio de auditoría — consume audit.events de RabbitMQ, persiste y expone REST + SSE",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "amqplib": "^0.10.4",
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  }
+}

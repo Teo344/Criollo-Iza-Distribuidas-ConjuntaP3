@@ -1,0 +1,84 @@
+# Microservicio de Auditoría. 2 réplicas => consumo competitivo de RabbitMQ
+# (misma cola durable) sin duplicar mensajes. Expone REST + SSE bajo /api/audit.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-audit
+  labels:
+    app: ms-audit
+    app.kubernetes.io/part-of: cavalocal
+spec:
+  selector:
+    app: ms-audit
+  ports:
+    - name: http
+      port: 4000
+      targetPort: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-audit
+  labels:
+    app: ms-audit
+    app.kubernetes.io/part-of: cavalocal
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ms-audit
+  template:
+    metadata:
+      labels:
+        app: ms-audit
+    spec:
+      containers:
+        - name: ms-audit
+          image: cavalocal/ms-audit:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+              name: http
+          env:
+            - name: PORT
+              value: "4000"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: cavalocal-secret
+                  key: AUDIT_DATABASE_URL
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: cavalocal-secret
+                  key: RABBITMQ_URL
+            - name: RABBITMQ_EXCHANGE
+              valueFrom:
+                configMapKeyRef:
+                  name: cavalocal-config
+                  key: RABBITMQ_EXCHANGE
+            - name: RABBITMQ_QUEUE
+              valueFrom:
+                configMapKeyRef:
+                  name: cavalocal-config
+                  key: RABBITMQ_QUEUE
+            - name: RABBITMQ_BINDING_KEY
+              valueFrom:
+                configMapKeyRef:
+                  name: cavalocal-config
+                  key: RABBITMQ_BINDING_KEY
+          readinessProbe:
+            httpGet:
+              path: /api/audit/health
+              port: 4000
+            initialDelaySeconds: 8
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/audit/health
+              port: 4000
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5

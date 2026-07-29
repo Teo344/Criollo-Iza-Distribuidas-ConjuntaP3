@@ -1,0 +1,99 @@
+# =============================================================================
+#  docker-compose.yml — Stack completo de CavaLocal + auditoría para desarrollo
+#  local (alternativa a Kubernetes). Levanta: postgres, rabbitmq, backend,
+#  ms-audit, dashboard y frontend.
+#
+#  Uso:   docker compose up --build
+#  Web:        http://localhost:8080
+#  Dashboard:  http://localhost:8081/dashboard/
+#  API:        http://localhost:3001/api/health
+#  ms-audit:   http://localhost:4000/api/audit/health
+#  RabbitMQ:   http://localhost:15672  (cavalocal / rabbit_pw)
+# =============================================================================
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cavalocal
+      POSTGRES_PASSWORD: cavalocal_pw
+      POSTGRES_DB: cavalocal
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-create-audit-db.sql:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cavalocal -d cavalocal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: cavalocal
+      RABBITMQ_DEFAULT_PASS: rabbit_pw
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  backend:
+    build: ./backend
+    image: cavalocal/backend:latest
+    environment:
+      PORT: "3001"
+      NODE_ENV: production
+      DATABASE_URL: postgresql://cavalocal:cavalocal_pw@postgres:5432/cavalocal?schema=public
+      JWT_SECRET: cavalocal-super-secret-jwt-key-change-me
+      RABBITMQ_URL: amqp://cavalocal:rabbit_pw@rabbitmq:5672
+      RABBITMQ_EXCHANGE: audit.events
+      CORS_ORIGINS: "*"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  ms-audit:
+    build: ./ms-audit
+    image: cavalocal/ms-audit:latest
+    environment:
+      PORT: "4000"
+      DATABASE_URL: postgresql://cavalocal:cavalocal_pw@postgres:5432/audit
+      RABBITMQ_URL: amqp://cavalocal:rabbit_pw@rabbitmq:5672
+      RABBITMQ_EXCHANGE: audit.events
+      RABBITMQ_QUEUE: audit_queue
+      RABBITMQ_BINDING_KEY: "audit.#"
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  dashboard:
+    build: ./dashboard
+    image: cavalocal/dashboard:latest
+    ports:
+      - "8081:80"
+    depends_on:
+      - ms-audit
+
+  frontend:
+    build: ./web
+    image: cavalocal/frontend:latest
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

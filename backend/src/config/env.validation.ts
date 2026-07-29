@@ -28,6 +28,14 @@ export class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  RABBITMQ_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  RABBITMQ_EXCHANGE?: string;
+
+  @IsOptional()
+  @IsString()
   GOOGLE_CLIENT_ID?: string;
 
   @IsOptional()

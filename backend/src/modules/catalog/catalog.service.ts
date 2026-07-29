@@ -1,13 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditPublisherService } from '../audit/audit-publisher.service';
+import { AuthUser } from '../../common/decorators/current-user.decorator';
 import { ListWinesQueryDto } from './dto/list-wines-query.dto';
+import { CreateWineDto } from './dto/create-wine.dto';
+import { UpdateWineDto } from './dto/update-wine.dto';
 
 type AggRow = { wineId: string | null; _avg: { rating: number | null }; _count: { _all: number } };
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditPublisherService,
+  ) {}
 
   private buildWhere(query: ListWinesQueryDto): Prisma.WineWhereInput {
     const where: Prisma.WineWhereInput = {};
@@ -151,5 +158,66 @@ export class CatalogService {
     });
     const aggMap = await this.aggregateReviews(wines.map((w) => w.id));
     return wines.map((w) => this.toCard(w, aggMap.get(w.id)));
+  }
+
+  // ── Escritura (admin): genera eventos de auditoría para la entidad `wine` ──
+
+  async createWine(actor: AuthUser | undefined, dto: CreateWineDto) {
+    const wine = await this.prisma.wine.create({
+      data: {
+        name: dto.name,
+        type: dto.type,
+        wineryName: dto.wineryName,
+        origin: dto.origin,
+        country: dto.country,
+        grape: dto.grape,
+        vintage: dto.vintage,
+        tastingNote: dto.tastingNote,
+        pairing: dto.pairing,
+        referencePrice: dto.referencePrice,
+        criticScore: dto.criticScore,
+        imageUrl: dto.imageUrl,
+      },
+    });
+    await this.audit.publish(
+      'wine',
+      'created',
+      { userId: actor?.userId, userEmail: actor?.email },
+      { id: wine.id, name: wine.name, wineryName: wine.wineryName, referencePrice: Number(wine.referencePrice) },
+    );
+    return wine;
+  }
+
+  async updateWine(actor: AuthUser | undefined, id: string, dto: UpdateWineDto) {
+    const before = await this.prisma.wine.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Vino no encontrado');
+    const wine = await this.prisma.wine.update({
+      where: { id },
+      data: { ...dto },
+    });
+    await this.audit.publish(
+      'wine',
+      'updated',
+      { userId: actor?.userId, userEmail: actor?.email },
+      {
+        id: wine.id,
+        before: { name: before.name, referencePrice: Number(before.referencePrice) },
+        after: { name: wine.name, referencePrice: Number(wine.referencePrice) },
+      },
+    );
+    return wine;
+  }
+
+  async deleteWine(actor: AuthUser | undefined, id: string) {
+    const before = await this.prisma.wine.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Vino no encontrado');
+    await this.prisma.wine.delete({ where: { id } });
+    await this.audit.publish(
+      'wine',
+      'deleted',
+      { userId: actor?.userId, userEmail: actor?.email },
+      { id: before.id, name: before.name, wineryName: before.wineryName },
+    );
+    return { ok: true, id };
   }
 }

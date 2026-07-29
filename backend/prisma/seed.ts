@@ -97,6 +97,7 @@ async function main() {
       membershipTier: e.tier,
       authorized: true,
     })),
+    skipDuplicates: true,
   });
 
   await prisma.wine.createMany({
@@ -113,13 +114,18 @@ async function main() {
       referencePrice: w.price,
       verified: true,
     })),
+    skipDuplicates: true,
   });
 
-  await prisma.availability.createMany({ data: buildAvailability() });
+  await prisma.availability.createMany({ data: buildAvailability(), skipDuplicates: true });
 
-  await prisma.review.create({
-    data: { userId: ana.id, targetType: 'WINE', wineId: 'las-moras-malbec', rating: 5, comment: 'Excelente relación precio-calidad.' },
-  });
+  try {
+    await prisma.review.create({
+      data: { userId: ana.id, targetType: 'WINE', wineId: 'las-moras-malbec', rating: 5, comment: 'Excelente relación precio-calidad.' },
+    });
+  } catch {
+    /* ya existe: seed re-ejecutado */
+  }
 
   // eslint-disable-next-line no-console
   console.log(`Seed OK: 2 usuarios, ${establishments.length} establecimientos, ${wines.length} vinos.`);
